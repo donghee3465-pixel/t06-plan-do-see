@@ -1,4 +1,4 @@
-import {selectTasks, summarize} from './view-data.mjs';
+import {calendarDate, recordsByDay, selectTasks, summarize} from './view-data.mjs';
 
 const $ = id => document.getElementById(id);
 const title = {low:'낮음',normal:'보통',high:'높음'};
@@ -6,7 +6,7 @@ const minutes = value => value == null ? '미기록' : value + '분';
 const fmt = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul',dateStyle:'short',timeStyle:'short'});
 const seoulTime = value => value ? fmt.format(new Date(value)) : '미기록';
 const options = entries => Object.entries(entries);
-const state = {data:null, plan:'', tab:'plan', search:'', condition:'all', sort:'due', metric:'', executionTask:''};
+const state = {data:null, plan:'', tab:'day', day:'', month:'', entries:new Map(), search:'', condition:'all', sort:'due', metric:'', executionTask:''};
 let editorContext;
 const dialog = $('editor');
 const form = $('edit-form');
@@ -60,7 +60,14 @@ async function api(path, data) {
 }
 async function load() {
   state.data = await api('state');
+  if (!state.plan) state.plan = new URL(location.href).searchParams.get('plan') || '';
   if (!state.data.plans.some(plan => plan.id === state.plan)) state.plan = state.data.plans[0]?.id || '';
+  if (!state.day) {
+    const day = new URL(location.href).searchParams.get('date');
+    if (day && /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) && calendarDate(day) === day) {
+      state.day = day;
+    }
+  }
   render();
 }
 async function edit(data, message) {
@@ -74,7 +81,11 @@ function remove(action,id,label) {
   if (confirm(label+' 삭제를 진행할까요?')) void edit({action,id},'삭제했습니다.');
 }
 function switchPlan(id) {
-  Object.assign(state,{plan:id,metric:'',search:'',condition:'all',sort:'due',executionTask:''});
+  Object.assign(state,{plan:id,day:'',month:'',metric:'',search:'',condition:'all',sort:'due',executionTask:''});
+  const url = new URL(location.href);
+  url.searchParams.set('plan',id);
+  url.searchParams.delete('date');
+  history.replaceState(null,'',url);
   render();
 }
 function currentPlan() { return state.data.plans.find(p => p.id === state.plan); }
@@ -110,7 +121,7 @@ function taskEditor(task) {
   openEditor('save-task',task ? '할 일 수정' : '할 일 추가',[
     ['title','할 일 이름','text'],['due','마감일','date'],['priority','우선순위','select',options(title)],
     ['tags','태그(쉼표로 구분)','text'],['estimate','예상 시간(분)','number']
-  ],task || {due:currentPlan().end_date,priority:'normal'}, {id:task?.id,plan_id:state.plan});
+  ],task || {due:state.tab === 'day' ? state.day : currentPlan().end_date,priority:'normal'}, {id:task?.id,plan_id:state.plan});
 }
 function runEditor(run) {
   const fields = [
@@ -152,6 +163,13 @@ $('tabs').addEventListener('click',event => {
 });
 function render() {
   const plan = currentPlan();
+  state.entries = recordsByDay(currentTasks(),state.data.runs);
+  if (!state.day) {
+    state.day = [...state.entries.keys()].filter(date => date <= state.data.today).sort().at(-1) || state.data.today;
+  }
+  if (!state.month) state.month = state.day;
+  $('calendar').hidden = !plan;
+  if (plan) renderCalendar();
   $('add-plan').disabled = false;
   $('plans').replaceChildren(...state.data.plans.map(item => {
     const entry = button(item.title,() => switchPlan(item.id));
@@ -164,11 +182,22 @@ function render() {
     if (item.dataset.tab === state.tab) item.setAttribute('aria-current','true');
     else item.removeAttribute('aria-current');
   }
-  const heading = el('h1',plan?.title || 'Plan-Do-See 다이어리');
+  const isDay = plan && state.tab === 'day';
+  const heading = el('h1',isDay ? new Intl.DateTimeFormat('ko-KR',{
+    year:'numeric',month:'long',day:'numeric',weekday:'long',timeZone:'UTC'
+  }).format(new Date(state.day+'T00:00:00Z')) : plan?.title || 'Plan-Do-See 다이어리', isDay ? 'date-heading' : '');
   heading.id = 'title';
   $('hero').replaceChildren(heading);
   $('panel').replaceChildren();
   if (!plan) { $('hero').append(el('p','새 계획을 추가해 시작하세요.')); return; }
+  if (isDay) {
+    $('hero').replaceChildren(group('date-title',heading,group('date-navigation',
+      button('이전 날',() => jumpToDate(calendarDate(state.day,-1),'.date-navigation button:first-child')),
+      button('다음 날',() => jumpToDate(calendarDate(state.day,1),'.date-navigation button:last-child')))),
+      el('p',plan.title,'muted'));
+    renderDay($('panel'));
+    return;
+  }
   $('hero').append(el('p',plan.success),group('row',
     group('meta',chip(plan.start_date+' ~ '+plan.end_date),chip('우선순위 '+title[plan.priority]),chip('예상 '+minutes(plan.estimate))),
     group('actions',button('계획 수정',() => planEditor(plan)),button('계획 삭제',() => remove('delete-plan',plan.id,'계획')))));
@@ -178,6 +207,58 @@ function render() {
   const views = {plan:renderPlan,do:renderDo,see:renderSee};
   views[state.tab]($('panel'),plan);
 }
+function jumpToDate(day, focusSelector) {
+  state.day = day;
+  state.month = monthAnchor(day);
+  state.tab = 'day';
+  const url = new URL(location.href);
+  url.searchParams.set('date',day);
+  history.replaceState(null,'',url);
+  render();
+  if (focusSelector) document.querySelector(focusSelector)?.focus();
+}
+function monthAnchor(day) { return day.slice(0,7)+'-01'; }
+function renderCalendar() {
+  const base = monthAnchor(state.month);
+  const first = new Date(base+'T00:00:00Z');
+  const next = calendarDate(base,0,1);
+  const monthTitle = new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'long',timeZone:'UTC'}).format(first);
+  const browseMonth = direction => {
+    state.month = calendarDate(base,0,direction);
+    renderCalendar();
+    $('calendar').querySelector(direction < 0 ? '.previous-month' : '.next-month').focus();
+  };
+  const previous = button('‹',() => browseMonth(-1),'icon previous-month');
+  const following = button('›',() => browseMonth(1),'icon next-month');
+  previous.setAttribute('aria-label','이전 달');
+  following.setAttribute('aria-label','다음 달');
+  const grid = group('calendar-grid',...[...'일월화수목금토'].map(day => el('span',day,'weekday')));
+  for (let i=0; i<first.getUTCDay(); i++) grid.append(el('span'));
+  // Use ISO calendar dates so skipped or repeated local hours cannot shift the date.
+  for (let date=base; date<next; date=calendarDate(date,1)) {
+    const item = button(String(Number(date.slice(-2))),() => jumpToDate(date,'.calendar-grid [aria-pressed="true"]'));
+    item.setAttribute('aria-pressed',String(date===state.day));
+    item.setAttribute('aria-label',date+(state.entries.has(date) ? ' 기록 있음' : ''));
+    if (date===state.data.today) item.setAttribute('aria-current','date');
+    if (state.entries.has(date)) item.classList.add('has-entry');
+    grid.append(item);
+  }
+  const today = button('오늘',() => jumpToDate(state.data.today,'.calendar-today'),'calendar-today');
+  $('calendar').replaceChildren(group('calendar-head',previous,el('h2',monthTitle),following),grid,
+    group('calendar-foot',today,el('span','기록 있는 날짜에 점 표시')));
+}
+function renderDay(panel) {
+  const {tasks = [],runs = []} = state.entries.get(state.day) || {};
+  const addRun = button('실행 기록 추가',() => runEditor(),'primary');
+  addRun.disabled = !currentTasks().length;
+  panel.append(
+    group('daily-section',sectionHeading('할 일 · '+tasks.length+'건',button('할 일 추가',() => taskEditor())),
+      group('records',...(tasks.length ? tasks.map(task => taskCard(task)) : [el('p','이 날 마감인 할 일이 없습니다.','empty')]))),
+    group('daily-section',sectionHeading('실행 기록 · '+runs.length+'건',addRun),
+      group('records',...(runs.length ? runs.map(run => runCard(run,true)) : [el('p','이 날의 실행 기록이 없습니다.','empty')])))
+  );
+}
+
 function taskCard(task, interactive = true) {
   const late = !task.done && task.due < state.data.today;
   const body = group('',el('h3',task.title),group('meta',

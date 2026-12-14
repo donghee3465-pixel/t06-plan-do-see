@@ -32,3 +32,33 @@ export function selectTasks(tasks, search, condition, sort, today) {
     .sort((a,b) => primary[sort](a,b) || a.due.localeCompare(b.due) || a.id.localeCompare(b.id));
 }
 
+
+const seoulDay = new Intl.DateTimeFormat('sv-SE', {
+  timeZone:'Asia/Seoul', year:'numeric', month:'2-digit', day:'2-digit'
+});
+
+export function calendarDate(day, days = 0, months = 0) {
+  const date = new Date(day + 'T00:00:00Z');
+  if (months) {
+    date.setUTCDate(1);
+    date.setUTCMonth(date.getUTCMonth() + months);
+  }
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0,10);
+}
+
+export function recordsByDay(tasks, runs) {
+  const entries = new Map();
+  const taskIds = new Set(tasks.map(task => task.id));
+  function entry(day) {
+    if (!entries.has(day)) entries.set(day, {tasks:[],runs:[]});
+    return entries.get(day);
+  }
+  for (const task of tasks) entry(task.due).tasks.push(task);
+  for (const run of runs) {
+    const timestamp = run.started_at || run.ended_at;
+    // A retrospective record can use its verified end checkpoint.
+    if (timestamp && taskIds.has(run.task_id)) entry(seoulDay.format(new Date(timestamp))).runs.push(run);
+  }
+  return entries;
+}

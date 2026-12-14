@@ -19,6 +19,7 @@
     <aside class="notice"><strong>공개 다이어리</strong><span>지금은 로그인이 없어 링크를 아는 사람은 누구나 볼 수 있습니다. 남이 봐도 괜찮은 내용만 넣으세요</span></aside>
     <div class="layout">
       <aside class="sidebar">
+        <section id="calendar" class="calendar" aria-label="기록 달력" hidden></section>
         <div class="side-heading"><h2>내 계획</h2><button class="icon" id="add-plan" type="button" aria-label="새 계획">+</button></div>
         <nav id="plans" aria-label="계획 선택"></nav>
         <p class="timezone">날짜 및 시각은 서울 기준</p>
@@ -27,6 +28,7 @@
         <section id="hero" aria-labelledby="title"><h1 id="title">Plan-Do-See 다이어리</h1></section>
         <p id="status" role="status" aria-live="polite">서버에서 다이어리를 불러오는 중입니다.</p>
         <nav id="tabs" class="tabs" aria-label="다이어리 보기" hidden>
+          <button type="button" data-tab="day">날짜별 기록</button>
           <button type="button" data-tab="plan">계획 <small>Plan</small></button>
           <button type="button" data-tab="do">실행 <small>Do</small></button>
           <button type="button" data-tab="see">회고 <small>See</small></button>
