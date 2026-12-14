@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ALEPH 과제의 계획, 실행 기록과 회고를 관리하는 다이어리">
+  <title>Plan-Do-See 다이어리</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <header>
+    <div class="masthead wrap">
+      <a class="brand" href="./">PLAN <span>·</span> DO <span>·</span> SEE</a>
+      <a class="export" href="./api/export" download>전체 내보내기 <span aria-hidden="true">↓</span></a>
+    </div>
+  </header>
+  <main class="wrap">
+    <aside class="notice"><strong>공개 다이어리</strong><span>지금은 로그인이 없어 링크를 아는 사람은 누구나 볼 수 있습니다. 남이 봐도 괜찮은 내용만 넣으세요</span></aside>
+    <div class="layout">
+      <aside class="sidebar">
+        <div class="side-heading"><h2>내 계획</h2><button class="icon" id="add-plan" type="button" aria-label="새 계획">+</button></div>
+        <nav id="plans" aria-label="계획 선택"></nav>
+        <p class="timezone">날짜 및 시각은 서울 기준</p>
+      </aside>
+      <div class="content">
+        <section id="hero" aria-labelledby="title"><h1 id="title">Plan-Do-See 다이어리</h1></section>
+        <p id="status" role="status" aria-live="polite">서버에서 다이어리를 불러오는 중입니다.</p>
+        <nav id="tabs" class="tabs" aria-label="다이어리 보기" hidden>
+          <button type="button" data-tab="plan">계획 <small>Plan</small></button>
+          <button type="button" data-tab="do">실행 <small>Do</small></button>
+          <button type="button" data-tab="see">회고 <small>See</small></button>
+        </nav>
+        <section id="panel" aria-label="다이어리 상세"></section>
+      </div>
+    </div>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="edit-form">
+      <div class="dialog-header"><h2 id="editor-title"></h2><button type="button" id="close-editor" class="icon" aria-label="닫기">×</button></div>
+      <div id="fields"></div>
+      <p id="form-error" role="alert"></p>
+      <div class="form-actions"><button type="button" id="cancel">취소</button><button id="save" class="primary" type="submit">저장</button></div>
+    </form>
+  </dialog>
+</body>
+</html>
+

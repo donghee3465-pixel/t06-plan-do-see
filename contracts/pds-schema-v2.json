@@ -1,0 +1,102 @@
+{
+  "version": 2,
+  "database": "SQLite / Cloudflare D1",
+  "timezone": "Asia/Seoul",
+  "day_format": "YYYY-MM-DD",
+  "instant_format": "RFC 3339 UTC",
+  "duration_unit": "minute",
+  "tables": {
+    "plans": {
+      "primary_key": "id",
+      "columns": {
+        "id": "text",
+        "title": "text",
+        "start_date": "date",
+        "end_date": "date",
+        "priority": "low|normal|high",
+        "success": "text",
+        "estimate": "integer|null",
+        "deleted_at": "instant|null",
+        "updated_at": "instant"
+      }
+    },
+    "plan_versions": {
+      "primary_key": "id",
+      "foreign_keys": {
+        "plan_id": "plans.id"
+      },
+      "columns": {
+        "id": "integer",
+        "plan_id": "text",
+        "saved_at": "instant",
+        "snapshot": "JSON of prior plan fields"
+      }
+    },
+    "tasks": {
+      "primary_key": "id",
+      "foreign_keys": {
+        "plan_id": "plans.id"
+      },
+      "columns": {
+        "id": "text",
+        "plan_id": "text",
+        "title": "text",
+        "due": "date",
+        "priority": "low|normal|high",
+        "tags": "text",
+        "estimate": "integer|null",
+        "done": "0|1",
+        "deleted_at": "instant|null"
+      }
+    },
+    "completions": {
+      "primary_key": "request_key",
+      "foreign_keys": {
+        "task_id": "tasks.id"
+      },
+      "columns": {
+        "request_key": "text",
+        "task_id": "text",
+        "completed_at": "instant"
+      }
+    },
+    "runs": {
+      "primary_key": "id",
+      "foreign_keys": {
+        "task_id": "tasks.id"
+      },
+      "columns": {
+        "id": "text",
+        "task_id": "text",
+        "started_at": "instant|null",
+        "ended_at": "instant|null",
+        "minutes": "integer|null",
+        "blocker": "text",
+        "note": "text",
+        "source": "text"
+      }
+    },
+    "reviews": {
+      "primary_key": "plan_id",
+      "foreign_keys": {
+        "plan_id": "plans.id",
+        "next_plan_id": "plans.id"
+      },
+      "columns": {
+        "plan_id": "text",
+        "improvement": "text",
+        "next_plan_id": "text|null",
+        "saved_at": "instant"
+      }
+    }
+  },
+  "rules": {
+    "plan_period": "Inclusive calendar dates. Review includes all non-deleted tasks belonging to selected plan.",
+    "overdue": "A task is overdue only when unfinished and due < today's Asia/Seoul date.",
+    "actual": "Sum execution minutes for active tasks. Unknown retrospective measurements are null and omitted from sums. New records store elapsed integer minutes.",
+    "difference": "Actual minus expected in minutes. Empty sums are zero.",
+    "versions": "An update trigger saves the old plan snapshot.",
+    "completion": "request_key is unique. An insert trigger ignores a completion while the task is already completed.",
+    "export": "One JSON file includes all six tables and keeps soft-deleted records."
+  }
+}
